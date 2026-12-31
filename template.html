@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GitHub contributions</title>
+<style>
+  :root { color-scheme: dark; --graph-bg: #0a0b0d; --graph-text: #d3d8e0; --graph-red: #ff3d1f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: radial-gradient(circle at 50% 110%, #1b1f27, transparent 75%) fixed var(--graph-bg); color: var(--graph-text); font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+  #sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  main { max-width: 928px; margin: auto; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 16px; font-weight: 400; }
+  .toggle { display: flex; flex: none; gap: 4px; padding: 4px; border: 1px solid #d3d8e0; border-radius: 8px; background: #1a1c21; }
+  .toggle svg { display: block; width: 20px; height: 20px; }
+  .toggle button { padding: 6px 14px; border: 0; border-radius: 5px; background: none; color: #ffffff; cursor: pointer; }
+  .toggle button:hover { background: #3b3f48; }
+  .toggle button[aria-pressed=true] { background: #d3d8e0; color: #1a1c21; }
+  :focus-visible { outline: 2px solid var(--graph-red); outline-offset: 2px; }
+  .toggle button:focus-visible { outline-offset: -3px; }
+  .grid { overflow-x: auto; }
+  .grid svg { display: block; width: 100%; min-width: 680px; fill: var(--graph-text); }
+  .stage canvas { display: none; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+  .stage canvas:active { cursor: grabbing; }
+  .stats { display: flex; flex-wrap: wrap; gap: 16px 64px; margin-top: 20px; }
+  .stat { font-size: 13px; white-space: nowrap; }
+  .stat p { margin: 0; font-size: 15px; }
+  .stat strong { font-size: 30px; line-height: 1.1; }
+  footer { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-top: 12px; font-size: 12px; }
+  footer i { width: 11px; height: 11px; border-radius: 2px; }
+  .hint { display: none; margin-right: auto; }
+
+  .is-3d .stage { position: relative; height: 560px; overflow: hidden; }
+  .is-3d .grid { display: none; }
+  .is-3d .stage canvas { display: block; }
+  .is-3d .hint { display: block; }
+  .is-3d .stats { display: contents; }
+  .is-3d .stat { position: absolute; top: 0; left: 0; pointer-events: none; text-shadow: 0 0 6px var(--graph-bg), 0 0 6px var(--graph-bg); }
+  @media (max-width: 600px) {
+    body { padding: 16px; }
+    .is-3d .stage { height: 440px; }
+    .is-3d .stat { font-size: 11px; }
+    .is-3d .stat p { font-size: 12px; }
+    .is-3d .stat strong { font-size: 22px; }
+  }
+</style>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <h1>{{TITLE}}</h1>
+    <div class="toggle" role="group" aria-label="Graph view">
+      <button aria-pressed="true" aria-label="2D" title="2D"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M2 2h4v4H2zM8 2h4v4H8zM14 2h4v4h-4zM2 8h4v4H2zM8 8h4v4H8zM14 8h4v4h-4zM2 14h4v4H2zM8 14h4v4H8zM14 14h4v4h-4z"/></svg></button>
+      <button aria-pressed="false" aria-label="3D" title="3D"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M10 1.5 17.5 5.75v8.5L10 18.5l-7.5-4.25v-8.5zM2.5 5.75 10 10l7.5-4.25M10 10v8.5"/></svg></button>
+    </div>
+  </header>
+  <div class="stage">
+    <div class="grid">{{GRID}}</div>
+    <canvas tabindex="0" role="img" aria-label="3D contribution graph. Use the arrow keys to rotate."></canvas>
+    <div class="stats">
+{{STATS}}
+    </div>
+  </div>
+  <footer><span class="hint">Drag to rotate, double-click to reset</span></footer>
+</main>
+<script>
+const { days, stars, months, weeks, colors } = {{DATA}};
+const START = { yaw: 0.72, pitch: 0.6 };
+const IDLE_MS = 5000, SPIN = 0.25; // wait before auto-rotation, then radians per second
+const INTRO_MS = 1200; // 2D to 3D transition
+const MAX_HEIGHT = 9; // height of the busiest day, in cells
+
+const main = document.querySelector("main");
+const canvas = document.querySelector(".stage canvas");
+const ctx = canvas.getContext("2d");
+const [button2D, button3D] = document.querySelectorAll(".toggle button");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+// Where each stat floats: x along the weeks, z across the weekdays, in cells from the center.
+const labels = [...document.querySelectorAll(".stat")].map((el, i) => ({ el, ...[{ x: 6, z: -15 }, { x: -12, z: 15 }, { x: 6, z: 15 }][i] }));
+
+document.querySelector("footer").insertAdjacentHTML("beforeend",
+  `Less ${colors.map((c) => `<i style="background:${c}"></i>`).join("")} More`);
+
+const mix = (a, b, t) => a + (b - a) * t;
+const shade = (hex, k) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * k))})`;
+const faces = colors.map((c) => ({ top: c, x: shade(c, 0.78), z: shade(c, 0.58) }));
+const max = Math.max(1, ...days.map((d) => d.count));
+const bars = days.map((d) => ({
+  x: d.week - (weeks - 1) / 2, z: d.weekday - 3, h: 0.25 + (d.count / max) * MAX_HEIGHT, color: faces[d.level],
+}));
+
+let { yaw, pitch } = START;
+let dirty = true, dragging = false, lastInput = 0, lastFrame = 0;
+let intro = 1, introStart = 0, flat; // intro runs from 0 (the flat 2D graph) to 1 (3D)
+
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight, dpr = devicePixelRatio;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const t = intro < 0.5 ? 4 * intro ** 3 : 1 - (2 - 2 * intro) ** 3 / 2; // ease in and out
+  const scale = mix(flat.step, Math.min(w / (weeks + 3), h / 42), t);
+  const centerX = mix(flat.x, w / 2, t), centerY = mix(flat.y, h / 2 + 24, t);
+  const viewYaw = yaw * t, viewPitch = mix(Math.PI / 2, pitch, t);
+  const sinY = Math.sin(viewYaw), cosY = Math.cos(viewYaw), sinP = Math.sin(viewPitch), cosP = Math.cos(viewPitch);
+  const depth = (x, z) => x * sinY + z * cosY; // larger is nearer
+  const project = (x, y, z) => [
+    centerX + (x * cosY - z * sinY) * scale,
+    centerY + (depth(x, z) * sinP - y * cosP) * scale,
+  ];
+  const face = (color, ...points) => {
+    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.beginPath();
+    for (const p of points) ctx.lineTo(...project(...p));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke(); // covers the hairline gaps between faces
+  };
+
+  ctx.lineWidth = 0.5;
+  const r = 0.45, sx = Math.sign(sinY) * r, sz = Math.sign(cosY) * r;
+  bars.sort((a, b) => depth(a.x, a.z) - depth(b.x, b.z));
+  for (const { x, z, h: height, color } of bars) {
+    const top = height * t;
+    if (sx) face(color.x, [x + sx, 0, z - r], [x + sx, 0, z + r], [x + sx, top, z + r], [x + sx, top, z - r]);
+    if (sz) face(color.z, [x - r, 0, z + sz], [x + r, 0, z + sz], [x + r, top, z + sz], [x - r, top, z + sz]);
+    face(color.top, [x - r, top, z - r], [x + r, top, z - r], [x + r, top, z + r], [x - r, top, z + r]);
+  }
+
+  ctx.globalAlpha = t;
+  ctx.fillStyle = getComputedStyle(document.body).color;
+  ctx.font = `${w < 600 ? 9 : 11}px ${getComputedStyle(document.body).fontFamily}`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (const m of months) ctx.fillText(m.name, ...project(m.week - (weeks - 1) / 2, 0, cosY < 0 ? -5 : 5));
+  ctx.globalAlpha = 1;
+
+  const spread = w < 600 ? 1.8 : 1; // small screens: text is large next to the graph
+  for (const label of labels) {
+    const { el } = label, x = label.x * spread, z = label.z * spread;
+    // Lift a label that moves behind the graph, so the bars do not cover the same spot.
+    const lift = MAX_HEIGHT * Math.min(1, Math.max(0, -depth(x, z) / 12));
+    const [px, py] = project(x, lift, z);
+    const clamp = (v, size, limit) => Math.max(0, Math.min(limit - size, v - size / 2));
+    el.style.transform = `translate(${mix(label.flat.x, clamp(px, el.offsetWidth, w), t)}px, ${mix(label.flat.y, clamp(py, el.offsetHeight, h), t)}px)`;
+  }
+}
+
+const skyCanvas = document.querySelector("#sky"), sky = skyCanvas.getContext("2d");
+const texts = document.querySelectorAll("h1, .stat, .grid, footer");
+let meteor = null, nextMeteor = 1500;
+
+function drawSky(now) {
+  const w = innerWidth, h = innerHeight, dpr = devicePixelRatio, still = reducedMotion.matches;
+  if (skyCanvas.width !== Math.round(w * dpr) || skyCanvas.height !== Math.round(h * dpr)) {
+    skyCanvas.width = Math.round(w * dpr);
+    skyCanvas.height = Math.round(h * dpr);
+  }
+  sky.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sky.clearRect(0, 0, w, h);
+
+  // The sky wraps around the viewer: one full turn of the graph is one full turn of the stars.
+  const turn = main.classList.contains("is-3d") ? (yaw * intro) / (2 * Math.PI) : 0;
+  const span = Math.max(w * 1.3, 900);
+  const boxes = [...texts].map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+  const placed = stars.map((s) => {
+    const around = s.link === null ? s.x : 0.18 + s.link * 0.34 + s.x * 0.015;
+    const x = ((((around - turn) % 1) + 1) % 1) * span - (span - w) / 2;
+    const y = (s.link === null ? s.y : 0.62 + s.y * 0.24) * h;
+    // Fade out near text, so stars never look like punctuation.
+    const gap = Math.min(24, ...boxes.map((r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom))));
+    return { ...s, x, y, fade: gap / 24 };
+  });
+
+  sky.strokeStyle = colors[3];
+  sky.lineWidth = 1;
+  const chain = placed.filter((s) => s.link !== null);
+  chain.slice(1).forEach((s, i) => {
+    const prev = chain[i];
+    if (Math.abs(s.x - prev.x) > span / 2) return; // this link crosses the seam behind the viewer
+    sky.globalAlpha = 0.5 * Math.min(s.fade, prev.fade);
+    sky.beginPath();
+    sky.moveTo(prev.x, prev.y);
+    sky.lineTo(s.x, s.y);
+    sky.stroke();
+  });
+  placed.forEach((s, i) => {
+    const twinkle = still ? 1 : 0.75 + 0.25 * Math.sin((now / 1000) * (0.6 + (i % 7) * 0.2) + i);
+    sky.globalAlpha = (s.level ? 0.5 + s.level * 0.12 : 0.3 + (i % 5) * 0.1) * twinkle * s.fade;
+    sky.fillStyle = s.color;
+    sky.beginPath();
+    sky.arc(s.x, s.y, s.level ? 1 + s.level * 0.4 : 0.5 + (i % 5) * 0.15, 0, 2 * Math.PI);
+    sky.fill();
+  });
+
+  if (!still) drawMeteor(now, w, h);
+  sky.globalAlpha = 1;
+}
+
+function drawMeteor(now, w, h) {
+  if (!meteor && now > nextMeteor) {
+    const angle = 2.55 + Math.random() * 0.3; // falls to the lower left
+    meteor = {
+      start: now, life: 900 + Math.random() * 600, angle,
+      x: w * (0.3 + Math.random() * 0.8), y: h * Math.random() * 0.5,
+      distance: 350 + Math.random() * 350, color: Math.random() < 0.15 ? "255,61,31" : "211,216,224",
+    };
+  }
+  if (!meteor) return;
+  const p = (now - meteor.start) / meteor.life;
+  if (p >= 1) {
+    meteor = null;
+    nextMeteor = now + 1500 + Math.random() * 4000;
+    return;
+  }
+  const dx = Math.cos(meteor.angle), dy = Math.sin(meteor.angle);
+  const x = meteor.x + dx * meteor.distance * p, y = meteor.y + dy * meteor.distance * p;
+  const tail = 150 * Math.sin(Math.PI * p);
+  const gradient = sky.createLinearGradient(x, y, x - dx * tail, y - dy * tail);
+  gradient.addColorStop(0, `rgba(${meteor.color},1)`);
+  gradient.addColorStop(1, `rgba(${meteor.color},0)`);
+  sky.globalAlpha = Math.sin(Math.PI * p);
+  sky.strokeStyle = gradient;
+  sky.lineWidth = 2;
+  sky.lineCap = "round";
+  sky.beginPath();
+  sky.moveTo(x, y);
+  sky.lineTo(x - dx * tail, y - dy * tail);
+  sky.stroke();
+}
+
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (main.classList.contains("is-3d")) tick3D(now);
+  drawSky(now);
+}
+
+function tick3D(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  const idle = now - lastInput - IDLE_MS;
+  lastFrame = now;
+  if (!dragging && idle > 0 && !reducedMotion.matches) {
+    yaw += SPIN * Math.min(1, idle / 1000) * dt; // eases in over one second
+    dirty = true;
+  }
+  if (intro < 1) {
+    intro = Math.max(0, Math.min(1, (now - introStart) / INTRO_MS));
+    dirty = true;
+  }
+  if (dirty) draw();
+  dirty = false;
+}
+
+function touch() { lastInput = performance.now(); dirty = true; }
+
+function rotate(dx, dy) {
+  yaw -= dx;
+  pitch = Math.max(0.2, Math.min(0.9, pitch + dy));
+  touch();
+}
+
+// Remember where the 2D graph and stats are, so the 3D view can start from the same spot.
+function measureFlat() {
+  const stage = document.querySelector(".stage").getBoundingClientRect();
+  const cells = document.querySelectorAll(".grid rect");
+  const first = cells[0].getBoundingClientRect(), last = cells[cells.length - 1].getBoundingClientRect();
+  const step = (last.left - first.left) / (weeks - 1);
+  flat = {
+    step,
+    x: (first.left + last.right) / 2 - stage.left,
+    y: first.top + first.height / 2 + (3 - days[0].weekday) * step - stage.top,
+  };
+  for (const label of labels) {
+    const box = label.el.getBoundingClientRect();
+    label.flat = { x: box.left - stage.left, y: box.top - stage.top };
+  }
+}
+
+function show(is3D) {
+  if (main.classList.contains("is-3d") === is3D) return;
+  if (is3D) measureFlat();
+  main.classList.toggle("is-3d", is3D);
+  button2D.setAttribute("aria-pressed", !is3D);
+  button3D.setAttribute("aria-pressed", is3D);
+  if (is3D) {
+    touch();
+    yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); // drop full turns, so the intro never spins
+    introStart = lastInput;
+    intro = reducedMotion.matches ? 1 : 0;
+  } else for (const { el } of labels) el.style.transform = "";
+}
+
+for (const [button, is3D] of [[button2D, false], [button3D, true]]) {
+  button.addEventListener("click", () => show(is3D));
+}
+canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); dragging = true; touch(); });
+canvas.addEventListener("pointermove", (e) => dragging && rotate(e.movementX * 0.008, e.movementY * 0.006));
+canvas.addEventListener("lostpointercapture", () => { dragging = false; touch(); });
+canvas.addEventListener("dblclick", () => { ({ yaw, pitch } = START); touch(); });
+canvas.addEventListener("keydown", (e) => {
+  const move = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, -0.06], ArrowDown: [0, 0.06] }[e.key];
+  if (move) { e.preventDefault(); rotate(...move); }
+});
+addEventListener("resize", () => { dirty = true; });
+requestAnimationFrame(tick);
+</script>
+</html>

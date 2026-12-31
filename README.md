@@ -64,67 +64,19 @@ I'm working toward a career in both **Software Engineering** and **AI Engineerin
 
 ## Tech Stack
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <b>Languages</b><br><br>
-      <img src="https://img.shields.io/badge/Java-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java"/>
-      <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
-      <img src="https://img.shields.io/badge/C%2B%2B-00599C?style=for-the-badge&logo=cplusplus&logoColor=white" alt="C++"/>
-      <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript"/>
-    </td>
-    <td width="50%" valign="top">
-      <b>Web</b><br><br>
-      <img src="https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white" alt="HTML5"/>
-      <img src="https://img.shields.io/badge/CSS-1572B6?style=for-the-badge&logo=css&logoColor=white" alt="CSS"/>
-      <img src="https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase"/>
-      <img src="https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white" alt="Streamlit"/>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <b>Data & ML</b><br><br>
-      <img src="https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white" alt="scikit-learn"/>
-      <img src="https://img.shields.io/badge/pandas-150458?style=for-the-badge&logo=pandas&logoColor=white" alt="pandas"/>
-      <img src="https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white" alt="NumPy"/>
-      <img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite"/>
-      <img src="https://img.shields.io/badge/Jupyter-F37626?style=for-the-badge&logo=jupyter&logoColor=white" alt="Jupyter"/>
-    </td>
-    <td width="50%" valign="top">
-      <b>Tools</b><br><br>
-      <img src="https://img.shields.io/badge/Git-F05032?style=for-the-badge&logo=git&logoColor=white" alt="Git"/>
-      <img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/>
-      <img src="https://img.shields.io/badge/VS_Code-007ACC?style=for-the-badge" alt="VS Code"/>
-      <img src="https://img.shields.io/badge/Claude_Code-D97757?style=for-the-badge&logo=claude&logoColor=white" alt="Claude Code"/>
-      <img src="https://img.shields.io/badge/GitHub_Copilot-000000?style=for-the-badge&logo=githubcopilot&logoColor=white" alt="GitHub Copilot"/>
-      <img src="https://img.shields.io/badge/Obsidian-7C3AED?style=for-the-badge&logo=obsidian&logoColor=white" alt="Obsidian"/>
-      <img src="https://img.shields.io/badge/Notion-000000?style=for-the-badge&logo=notion&logoColor=white" alt="Notion"/>
-      <img src="https://img.shields.io/badge/Linux_(WSL)-FCC624?style=for-the-badge&logo=linux&logoColor=black" alt="Linux (WSL)"/>
-    </td>
-  </tr>
-</table>
-
+<div align="center">
+  <img src="stack/languages.svg" width="49%" alt="Languages: Java, Python, C++"/>
+  <img src="stack/frontend.svg" width="49%" alt="Frontend: HTML5, CSS, JavaScript"/>
+  <img src="stack/backend-database.svg" width="49%" alt="Backend &amp; Database: Firebase, SQLite"/>
+  <img src="stack/data-ml.svg" width="49%" alt="Data &amp; ML: pandas, NumPy, scikit-learn, Jupyter, Streamlit"/>
+  <img src="stack/dev-tools.svg" width="49%" alt="Dev Tools: Git, GitHub, VS Code, Linux (WSL)"/>
+  <img src="stack/workflow.svg" width="49%" alt="Workflow: Claude Code, GitHub Copilot, Obsidian, Notion"/>
+</div>
 
 ## GitHub Analytics
 
 <div align="center">
-
-  <img
-    src="./profile-3d-contrib/profile-blue-purple.svg"
-    width="100%"
-    alt="GitHub 3D Contributions"
-  />
-
-  <img
-    src="./profile-3d-contrib/streak.svg"
-    alt="GitHub Streak"
-  />
-
+  <a href="https://anhtrunghieule.github.io/anhtrunghieule/">
+    <img src="graph.svg" width="100%" alt="My GitHub contributions over the last year, with busiest day, longest streak and current streak"/>
+  </a>
 </div>
-
-
----
-
-
-
-
